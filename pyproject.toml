@@ -1,0 +1,53 @@
+[project]
+name = "immoscrap"
+version = "0.1.0"
+description = "Batch horaire de scraping d'annonces immobilieres (SeLoger) avec matching qualitatif par LLM local (Ollama)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "sqlmodel>=0.0.16",
+    "pyyaml>=6.0",
+    "beautifulsoup4>=4.12",
+    "typer>=0.12",
+    "tenacity>=8.2",
+]
+
+[project.optional-dependencies]
+# Backend de fetch auto-heberge (Phase 1). Installer le navigateur ensuite :
+#   playwright install chromium
+playwright = [
+    "playwright>=1.44",
+    "playwright-stealth>=1.0.6",
+]
+# Matching qualitatif local (Phase 2).
+llm = [
+    "ollama>=0.2",
+]
+# Notifications multi-canaux (Phase 3).
+notify = [
+    "apprise>=1.8",
+]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.4",
+]
+
+[project.scripts]
+immoscrap = "immoscrap.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/immoscrap"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]

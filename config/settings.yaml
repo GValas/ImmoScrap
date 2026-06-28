@@ -1,0 +1,25 @@
+# Configuration globale ImmoScrap.
+# Les secrets (proxy, SMTP) viennent de l'environnement / .env, pas d'ici.
+
+# Backend de recuperation : "fake" | "playwright" | "scrapfly"
+fetch_backend: fake
+
+# Chemin de la base SQLite (relatif a la racine du projet)
+db_path: data/immoscrap.db
+
+# Fichier des profils de recherche
+searches_path: config/searches.yaml
+
+# LLM local (Ollama)
+ollama_host: http://localhost:11434
+ollama_model: qwen2.5:7b
+
+# Pagination / politesse face a l'anti-bot
+max_pages_per_search: 2        # nb de pages de resultats par recherche et par run
+fetch_detail_pages: false      # recuperer la page detail de chaque annonce (couteux)
+min_delay_seconds: 3.0         # delai mini entre 2 requetes
+max_delay_seconds: 8.0         # delai maxi (jitter aleatoire dans [min, max])
+
+# Canal de notification par defaut si non precise par profil
+default_notify_channels:
+  - console

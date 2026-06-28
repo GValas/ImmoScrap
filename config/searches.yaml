@@ -1,0 +1,39 @@
+# Profils de recherche. Chaque profil = filtres structures + souhaits qualitatifs.
+# Les souhaits (wishes) et criteres (criteria) sont evalues par le LLM local.
+
+profiles:
+  - profile_id: lyon-maison-famille
+    name: "Maison familiale autour de Lyon"
+    enabled: true
+
+    # --- Filtres structures (pilotent l'URL de recherche + filtrage local) ---
+    location:               # codes postaux ou villes
+      - "69"                # tout le Rhone
+    property_types:
+      - maison
+    price_min: 300000
+    price_max: 650000
+    rooms_min: 4
+    rooms_max: null
+    surface_min: 90
+
+    # --- Criteres qualitatifs (LLM) ---
+    # Texte libre decrivant l'envie generale...
+    wishes: >
+      Maison calme et lumineuse, avec un jardin sans vis-a-vis,
+      proche d'une ecole et des commerces, idealement renovee.
+    # ...et/ou liste de criteres discrets (preferes pour un scoring stable).
+    criteria:
+      - "calme / au calme"
+      - "lumineux / beaucoup de luminosite"
+      - "jardin sans vis-a-vis"
+      - "proche d'une ecole"
+      - "renovee / bon etat / pas de travaux"
+    # Criteres bloquants (si "no", l'annonce est rejetee quel que soit le score)
+    must_have:
+      - "jardin"
+
+    match_threshold: 0.6
+    use_vision: false
+    notify_channels:
+      - console

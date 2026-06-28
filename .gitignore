@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Secrets & local config
+.env
+
+# Data / DB
+data/*.db
+data/*.sqlite
+data/*.sqlite3
+
+# Logs
+*.log
