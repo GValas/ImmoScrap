@@ -17,7 +17,11 @@ def make_notifiers(channels: list[str]) -> list[Notifier]:
             from immoscrap.notify.email_smtp import EmailNotifier
 
             notifiers.append(EmailNotifier())
+        elif name == "apprise":
+            # Canaux additionnels (telegram, discord, slack...) via IMMOSCRAP_APPRISE_URLS.
+            from immoscrap.notify.apprise_notifier import AppriseNotifier
+
+            notifiers.append(AppriseNotifier())
         else:
-            # Canaux additionnels (telegram, discord...) via apprise : a brancher ici.
             raise ValueError(f"Canal de notification inconnu : {ch!r}")
     return notifiers

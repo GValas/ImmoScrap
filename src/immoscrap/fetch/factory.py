@@ -17,8 +17,7 @@ def make_fetcher(settings: Settings) -> Fetcher:
 
         return PlaywrightFetcher(settings)
     if backend == "scrapfly":
-        # Backend commercial laisse branchable (non implemente par defaut).
-        raise NotImplementedError(
-            "Backend 'scrapfly' non implemente. Voir fetch/factory.py pour l'ajouter."
-        )
+        from immoscrap.fetch.scrapfly_api import ScrapflyFetcher
+
+        return ScrapflyFetcher(settings)
     raise ValueError(f"fetch_backend inconnu : {backend!r}")

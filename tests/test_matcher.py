@@ -12,8 +12,10 @@ from immoscrap.models import Listing
 class FakeOllama:
     def __init__(self, payload: dict) -> None:
         self._payload = payload
+        self.last_kwargs: dict = {}
 
     def chat(self, *args, **kwargs):
+        self.last_kwargs = kwargs
         return {"message": {"content": json.dumps(self._payload)}}
 
 
@@ -68,6 +70,24 @@ def test_unknown_lowers_score_below_threshold():
     res = OllamaMatcher(client=FakeOllama(payload)).evaluate(_listing(), _profile())
     assert res.score < 0.6
     assert res.passed is False
+
+
+def test_vision_path_uses_vision_model_and_passes_images():
+    payload = {"criteria": [{"name": "lumineux", "verdict": "yes"}], "must_have_satisfied": True}
+    client = FakeOllama(payload)
+    m = OllamaMatcher(client=client, vision_model="vision:7b")
+    # On appelle directement le coeur LLM avec des images simulees.
+    m._call_llm("prompt", images=[b"\x89PNG"])
+    assert client.last_kwargs["model"] == "vision:7b"
+    assert client.last_kwargs["messages"][1].get("images") == [b"\x89PNG"]
+
+
+def test_text_path_uses_text_model_without_images():
+    payload = {"criteria": [{"name": "calme", "verdict": "yes"}], "must_have_satisfied": True}
+    client = FakeOllama(payload)
+    OllamaMatcher(client=client, model="text:7b")._call_llm("prompt")
+    assert client.last_kwargs["model"] == "text:7b"
+    assert "images" not in client.last_kwargs["messages"][1]
 
 
 def test_malformed_response_does_not_crash():

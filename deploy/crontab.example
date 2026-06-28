@@ -1,0 +1,8 @@
+# ImmoScrap - planification horaire via cron systeme (recommande en prod).
+# Installer avec :  crontab deploy/crontab.example   (apres avoir adapte les chemins)
+#
+# Le cron est plus resilient qu'un process APScheduler : chaque run est isole,
+# un crash n'empeche pas le run de l'heure suivante.
+
+# m h  dom mon dow   commande
+0 * * * * cd /chemin/vers/ImmoScrap && /chemin/vers/ImmoScrap/.venv/bin/immoscrap run-once --llm >> data/run.log 2>&1

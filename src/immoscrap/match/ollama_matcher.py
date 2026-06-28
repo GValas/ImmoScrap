@@ -40,10 +40,14 @@ class OllamaMatcher(Matcher):
         model: str = "qwen2.5:7b",
         host: str = "http://localhost:11434",
         client: OllamaClient | None = None,
+        vision_model: str = "qwen2.5vl:7b",
+        max_photos: int = 3,
     ) -> None:
         self.model = model
         self.host = host
         self._client = client
+        self.vision_model = vision_model
+        self.max_photos = max_photos
 
     def _get_client(self) -> OllamaClient:
         if self._client is None:
@@ -58,7 +62,8 @@ class OllamaMatcher(Matcher):
 
     def evaluate(self, listing: Listing, profile: SearchProfile) -> MatchResult:
         user_prompt = build_user_prompt(listing, profile)
-        parsed = self._call_llm(user_prompt)
+        images = self._maybe_load_images(listing) if profile.use_vision else None
+        parsed = self._call_llm(user_prompt, images=images)
 
         if parsed is None:
             # Echec irrecuperable : on ne plante jamais le run.
@@ -86,15 +91,38 @@ class OllamaMatcher(Matcher):
 
     # --- internes ---------------------------------------------------------
 
-    def _call_llm(self, user_prompt: str) -> dict | None:
+    def _maybe_load_images(self, listing: Listing) -> list[bytes] | None:
+        """Telecharge quelques photos pour le modele vision (best-effort)."""
+        urls = listing.photo_urls[: self.max_photos]
+        if not urls:
+            return None
+        try:
+            import httpx
+        except ImportError:  # pragma: no cover
+            return None
+        images: list[bytes] = []
+        for url in urls:
+            try:
+                r = httpx.get(url, timeout=20)
+                if r.status_code == 200:
+                    images.append(r.content)
+            except Exception:  # pragma: no cover - reseau
+                continue
+        return images or None
+
+    def _call_llm(self, user_prompt: str, images: list[bytes] | None = None) -> dict | None:
         client = self._get_client()
+        model = self.vision_model if images else self.model
+        user_msg: dict = {"role": "user", "content": user_prompt}
+        if images:
+            user_msg["images"] = images
         for attempt in range(2):  # 1 retry sur echec de parse
             try:
                 resp = client.chat(
-                    model=self.model,
+                    model=model,
                     messages=[
                         {"role": "system", "content": SYSTEM_PROMPT},
-                        {"role": "user", "content": user_prompt},
+                        user_msg,
                     ],
                     format=OUTPUT_SCHEMA,
                     options={"temperature": 0},

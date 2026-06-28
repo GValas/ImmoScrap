@@ -44,7 +44,13 @@ class PlaywrightFetcher(Fetcher):
             ) from exc
 
         self._pw = sync_playwright().start()
-        launch_kwargs: dict = {"headless": True}
+        launch_kwargs: dict = {
+            "headless": True,
+            # Args qui reduisent un peu la detectabilite headless.
+            "args": ["--disable-blink-features=AutomationControlled"],
+        }
+        if self.settings.browser_executable_path:
+            launch_kwargs["executable_path"] = self.settings.browser_executable_path
         if self.settings.proxy_url:
             launch_kwargs["proxy"] = {"server": self.settings.proxy_url}
         self._browser = self._pw.chromium.launch(**launch_kwargs)
@@ -75,13 +81,31 @@ class PlaywrightFetcher(Fetcher):
 
             resp = page.goto(req.url, wait_until="domcontentloaded", timeout=45000)
             status = resp.status if resp else 0
-            html = page.content()
 
+            self._humanize(page)
+
+            html = page.content()
             if looks_like_antibot(html, status):
                 raise AntiBotBlocked(f"Challenge anti-bot detecte (status={status})")
             return FetchResponse(url=req.url, status=status, html=html)
         finally:
             page.close()
+
+    @staticmethod
+    def _humanize(page) -> None:  # pragma: no cover - depend du navigateur
+        """Mouvements/scroll/pauses pour imiter un humain (signaux DataDome)."""
+        import random
+
+        try:
+            page.wait_for_timeout(random.randint(800, 2000))
+            for _ in range(random.randint(2, 4)):
+                page.mouse.move(random.randint(0, 1200), random.randint(0, 800))
+                page.mouse.wheel(0, random.randint(400, 1200))
+                page.wait_for_timeout(random.randint(400, 1200))
+            # Laisse le temps au JS (Next.js) d'hydrater le __NEXT_DATA__.
+            page.wait_for_timeout(random.randint(500, 1500))
+        except Exception:
+            pass
 
     def close(self) -> None:  # pragma: no cover - cycle de vie navigateur
         if self._context:

@@ -25,9 +25,17 @@ playwright = [
 llm = [
     "ollama>=0.2",
 ]
-# Notifications multi-canaux (Phase 3).
+# Notifications multi-canaux (Phase 5).
 notify = [
     "apprise>=1.8",
+]
+# Planification in-process (Phase 3). Alternative au cron systeme.
+scheduler = [
+    "apscheduler>=3.10",
+]
+# Backend de fetch via API commerciale + telechargement photos (vision).
+http = [
+    "httpx>=0.27",
 ]
 dev = [
     "pytest>=8.0",

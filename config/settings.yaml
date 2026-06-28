@@ -10,15 +10,29 @@ db_path: data/immoscrap.db
 # Fichier des profils de recherche
 searches_path: config/searches.yaml
 
+# Chemin d'un Chromium pre-installe (sinon : playwright install chromium)
+# browser_executable_path: /opt/pw-browsers/chromium
+
 # LLM local (Ollama)
 ollama_host: http://localhost:11434
 ollama_model: qwen2.5:7b
+ollama_vision_model: qwen2.5vl:7b   # utilise si un profil active use_vision
 
 # Pagination / politesse face a l'anti-bot
 max_pages_per_search: 2        # nb de pages de resultats par recherche et par run
 fetch_detail_pages: false      # recuperer la page detail de chaque annonce (couteux)
 min_delay_seconds: 3.0         # delai mini entre 2 requetes
 max_delay_seconds: 8.0         # delai maxi (jitter aleatoire dans [min, max])
+
+# Resilience reseau (retries hors challenge anti-bot)
+fetch_retries: 2
+fetch_backoff_base: 2.0
+
+# Planification in-process (commande `immoscrap schedule`)
+schedule_cron: "0 * * * *"     # toutes les heures
+
+# Backend commercial optionnel (Phase 5) : SCRAPFLY_API_KEY via .env
+scrapfly_country: fr
 
 # Canal de notification par defaut si non precise par profil
 default_notify_channels:

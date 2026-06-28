@@ -37,9 +37,12 @@ cron → pipeline.run() pour chaque profil :
 
 ```bash
 uv venv && uv pip install -e ".[dev]"        # base + outils de test
-# Backends optionnels :
-uv pip install -e ".[playwright]" && playwright install chromium   # fetch réel
-uv pip install -e ".[llm]"                    # matching Ollama
+# Backends / fonctionnalités optionnels :
+uv pip install -e ".[playwright]" && playwright install chromium   # fetch auto-hébergé
+uv pip install -e ".[llm]"                    # matching Ollama (+ vision)
+uv pip install -e ".[scheduler]"              # planification in-process (APScheduler)
+uv pip install -e ".[notify]"                 # notifications apprise (Telegram/Discord/…)
+uv pip install -e ".[http]"                   # backend ScrapFly + téléchargement photos
 ```
 
 ## Utilisation
@@ -55,18 +58,43 @@ immoscrap test-fetch "https://www.seloger.com/list.htm?..."
 
 # Phase 2 — avec matching LLM (Ollama lancé, modèle pull) :
 immoscrap run-once --llm
+
+# Phase 3 — planification in-process (alternative au cron) :
+immoscrap schedule                 # boucle selon schedule_cron
 ```
 
 Configuration : `config/settings.yaml` (global) et `config/searches.yaml` (profils de
-recherche). Secrets via `.env` (voir `.env.example`).
+recherche). Secrets via `.env` (voir `.env.example`). **Précédence** : variables
+d'environnement `IMMOSCRAP_*` > `.env` > `settings.yaml` > valeurs par défaut.
+
+Choix du backend de fetch via `fetch_backend` (`fake` | `playwright` | `scrapfly`).
+Notifications via `notify_channels` par profil (`console` | `email` | `apprise`).
+Vision (photos) via `use_vision: true` dans un profil.
 
 ## Planification horaire (Phase 3)
 
-Entrée cron :
+Deux options :
+
+- **Cron système** (recommandé, plus résilient) : voir `deploy/crontab.example`.
+- **In-process** : `immoscrap schedule` (nécessite `apscheduler`).
 
 ```cron
 0 * * * * cd /chemin/ImmoScrap && /chemin/.venv/bin/immoscrap run-once --llm >> data/run.log 2>&1
 ```
+
+## ⚠️ Calibration live requise (Phase 1)
+
+Le code de récupération est complet mais deux éléments **spécifiques à SeLoger doivent
+être calibrés contre le site réel**, dans un environnement disposant d'un accès réseau à
+SeLoger **et d'un proxy résidentiel/mobile** :
+
+- `fetch/url_builder.py` : schéma d'URL et identifiants de lieu (« places ») SeLoger.
+- `parse/seloger.py` : forme exacte du JSON `__NEXT_DATA__` (le parser est tolérant mais
+  les alias de champs sont à confirmer).
+
+Le parser est développé/testé hors-ligne sur `tests/fixtures/seloger_search.html`, qui
+reproduit une forme plausible du payload. Remplacer cette fixture par une vraie page
+sauvegardée permet d'ajuster les alias sans accès live.
 
 ## Tests
 
@@ -77,8 +105,14 @@ uv run pytest            # tout est hors-ligne (fixture + Ollama simulé)
 ## Feuille de route
 
 - **Phase 0** ✅ squelette, interfaces, parser sur fixture, dedup, run hors-ligne.
-- **Phase 1** backend Playwright furtif + proxies, calibrage `url_builder`/parser sur le site réel.
-- **Phase 2** matching Ollama (réglage du seuil).
-- **Phase 3** cron horaire + notifications email.
-- **Phase 4** multi-profils, résilience anti-bot, retries/backoff.
-- **Phase 5** vision (photos), canaux additionnels, backend commercial en option.
+- **Phase 1** ✅ backend Playwright furtif (comportement humain, proxy, chemin Chromium).
+  ⚠️ Calibrage `url_builder`/parser sur le site réel **à faire en accès live** (voir ci-dessus).
+- **Phase 2** ✅ matching Ollama (scoring déterministe, JSON validé, seuil).
+- **Phase 3** ✅ planification cron + in-process (APScheduler), notifications email.
+- **Phase 4** ✅ multi-profils, isolation d'erreurs, détection anti-bot, retries/backoff.
+- **Phase 5** ✅ vision (photos), canaux additionnels (apprise), backend ScrapFly en option.
+
+> Note : l'implémentation a été validée **hors-ligne** (19 tests). La récupération live
+> SeLoger n'a pas pu être testée dans l'environnement de développement (politique réseau
+> bloquant `seloger.com`, et pas de proxy résidentiel) ; le wiring Playwright a néanmoins
+> été vérifié (lancement navigateur + navigation + application du proxy).

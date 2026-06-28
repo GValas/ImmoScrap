@@ -6,12 +6,21 @@ malformee ne doit jamais interrompre le run en cours ni le run suivant.
 
 from __future__ import annotations
 
+from tenacity import (
+    Retrying,
+    retry_if_exception_type,
+    retry_if_not_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
+
 from immoscrap.config import SearchProfile, Settings
 from immoscrap.fetch.base import (
     AntiBotBlocked,
     Fetcher,
     FetchError,
     FetchRequest,
+    FetchResponse,
 )
 from immoscrap.fetch.url_builder import build_search_urls
 from immoscrap.filters import passes_structured_filter
@@ -65,7 +74,7 @@ class Pipeline:
                     self.settings.min_delay_seconds, self.settings.max_delay_seconds
                 )
             try:
-                resp = self.fetcher.fetch(FetchRequest(url=url))
+                resp = self._fetch_with_retry(FetchRequest(url=url))
             except AntiBotBlocked as exc:
                 log.warning("[%s] bloque (anti-bot) : %s", profile.profile_id, exc)
                 run.blocked = True
@@ -93,6 +102,17 @@ class Pipeline:
             run.matched, run.notified, run.blocked,
         )
         return run
+
+    def _fetch_with_retry(self, req: FetchRequest) -> FetchResponse:
+        """Retente sur erreur reseau transitoire, mais JAMAIS sur un challenge anti-bot."""
+        retrying = Retrying(
+            retry=retry_if_exception_type(FetchError)
+            & retry_if_not_exception_type(AntiBotBlocked),
+            stop=stop_after_attempt(self.settings.fetch_retries + 1),
+            wait=wait_exponential(multiplier=self.settings.fetch_backoff_base),
+            reraise=True,
+        )
+        return retrying(self.fetcher.fetch, req)
 
     def _process_listing(
         self, listing: Listing, profile: SearchProfile, run: RunLog

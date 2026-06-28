@@ -25,7 +25,35 @@ def _build_matcher(settings: Settings, enable_llm: bool):
         return None
     from immoscrap.match.ollama_matcher import OllamaMatcher
 
-    return OllamaMatcher(model=settings.ollama_model, host=settings.ollama_host)
+    return OllamaMatcher(
+        model=settings.ollama_model,
+        host=settings.ollama_host,
+        vision_model=settings.ollama_vision_model,
+    )
+
+
+def _execute_run(settings: Settings, llm: bool, profile: str = "") -> list:
+    """Construit le pipeline et execute un run complet. Reutilise par run-once/schedule."""
+    storage = SqliteStorage(settings.db_path)
+    storage.init_db()
+    profiles = load_search_profiles(settings.searches_path)
+    if profile:
+        profiles = [p for p in profiles if p.profile_id == profile]
+    if not profiles:
+        raise RuntimeError("Aucun profil a executer.")
+
+    fetcher = make_fetcher(settings)
+    pipeline = Pipeline(
+        settings=settings,
+        fetcher=fetcher,
+        parser=SeLogerParser(),
+        storage=storage,
+        matcher=_build_matcher(settings, llm),
+    )
+    try:
+        return pipeline.run(profiles)
+    finally:
+        fetcher.close()
 
 
 @app.command("init-db")
@@ -45,31 +73,37 @@ def run_once(
 ) -> None:
     """Execute un run complet du pipeline."""
     settings = _settings(config)
-    storage = SqliteStorage(settings.db_path)
-    storage.init_db()
-    profiles = load_search_profiles(settings.searches_path)
-    if profile:
-        profiles = [p for p in profiles if p.profile_id == profile]
-    if not profiles:
-        typer.echo("Aucun profil a executer.")
-        raise typer.Exit(code=1)
-
-    fetcher = make_fetcher(settings)
-    pipeline = Pipeline(
-        settings=settings,
-        fetcher=fetcher,
-        parser=SeLogerParser(),
-        storage=storage,
-        matcher=_build_matcher(settings, llm),
-    )
-    runs = pipeline.run(profiles)
-    fetcher.close()
+    try:
+        runs = _execute_run(settings, llm, profile)
+    except RuntimeError as exc:
+        typer.echo(str(exc))
+        raise typer.Exit(code=1) from exc
     for r in runs:
         typer.echo(
             f"[{r.profile_id}] fetched={r.fetched} filtered={r.filtered} "
             f"new={r.new} changed={r.changed} matched={r.matched} "
             f"notified={r.notified} blocked={r.blocked}"
         )
+
+
+@app.command("schedule")
+def schedule(
+    config: str = "config/settings.yaml",
+    llm: bool = typer.Option(True, help="Activer le matching LLM (Ollama requis)."),
+) -> None:
+    """Lance le pipeline en boucle selon schedule_cron (APScheduler)."""
+    settings = _settings(config)
+    from immoscrap.scheduler import run_scheduler
+
+    def job() -> None:
+        try:
+            _execute_run(settings, llm)
+        except Exception:  # pragma: no cover - ne jamais tuer le scheduler
+            from immoscrap.util.logging import get_logger
+
+            get_logger("immoscrap.cli").exception("Run planifie en echec")
+
+    run_scheduler(settings, job)
 
 
 @app.command("test-fetch")
